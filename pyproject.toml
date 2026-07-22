@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlas-enterprise-sql-intelligence-agent"
+version = "0.1.0"
+description = "Enterprise SQL Intelligence Agent powered by GenAI, LangGraph, and RAG."
+authors = [
+    {name = "Siba Prasad Dash"}
+]
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+
+[tool.coverage.run]
+source = ["app"]

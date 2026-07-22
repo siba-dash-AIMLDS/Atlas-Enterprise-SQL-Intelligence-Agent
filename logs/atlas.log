@@ -1,0 +1,29 @@
+#Application Settings
+#Project Atlas
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+
+    app_name: str
+    app_version: str
+    environment: str
+
+    database_url: str
+
+    openai_api_key: str = ""
+
+    llm_model: str
+
+    log_level: str
+
+    vector_db: str
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore"
+    )
+
+
+settings = Settings()
