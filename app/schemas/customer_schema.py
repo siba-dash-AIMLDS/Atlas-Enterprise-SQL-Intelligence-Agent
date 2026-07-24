@@ -32,7 +32,7 @@ class CustomerBase(BaseSchema):
 
     phone: str | None = Field(
         default=None,
-        max_length=20,
+        max_length=30,
     )
 
     address: str | None = Field(

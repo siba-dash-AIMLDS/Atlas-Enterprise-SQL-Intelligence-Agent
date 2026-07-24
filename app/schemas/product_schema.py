@@ -16,7 +16,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from .base_schema import BaseSchema
-
+from pydantic import ConfigDict
 
 class ProductBase(BaseSchema):
     """
@@ -73,3 +73,6 @@ class ProductResponse(ProductBase):
     """
 
     id: int
+    model_config = ConfigDict(
+        from_attributes=True
+    )

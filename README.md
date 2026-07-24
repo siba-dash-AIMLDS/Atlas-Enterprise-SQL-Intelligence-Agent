@@ -1,26 +1,44 @@
-# 🚀 Project Phoenix – Enterprise Knowledge Assistant (RAG)
+# Atlas Enterprise SQL Intelligence Agent
 
-# Lessons Learned
+## Overview
 
-## Technical
+Atlas is an Enterprise SQL Intelligence Platform built using:
 
-- Gained practical experience implementing a complete RAG pipeline.
-- Understood the impact of chunk size and overlap on retrieval quality.
-- Learned how embedding models and vector databases work together.
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Streamlit
+- Analytics
+- REST APIs
 
-## Engineering
+Future Roadmap:
 
-- Importance of modular project structure.
-- Value of documenting architectural decisions.
-- Benefits of separating learning implementation from production considerations.
+- AI Foundation
+- RAG
+- SQL Agent
+- LangChain
+- LangGraph
+- MCP Server
 
-## Interview Readiness
+## Project Structure
 
-Able to explain:
-- RAG Architecture
-- FAISS
-- Embeddings
-- Semantic Search
-- Chunking
-- LangChain Integration
-- Enterprise Architecture Decisions
+app/
+atlas_ui/
+tests/
+docs/
+
+## Run Backend
+
+```bash
+uvicorn app.main:app --reload
+```
+
+## Run Streamlit
+
+```bash
+streamlit run atlas_ui/app.py
+```
+
+## Version
+
+Atlas v1.0

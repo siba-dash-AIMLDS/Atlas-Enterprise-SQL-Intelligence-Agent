@@ -16,6 +16,7 @@ from datetime import datetime
 from pydantic import Field
 
 from .base_schema import BaseSchema
+from pydantic import ConfigDict
 
 
 class InventoryBase(BaseSchema):
@@ -64,8 +65,9 @@ class InventoryUpdate(BaseSchema):
 
 
 class InventoryResponse(InventoryBase):
-    """
-    Inventory Response DTO
-    """
 
     id: int
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

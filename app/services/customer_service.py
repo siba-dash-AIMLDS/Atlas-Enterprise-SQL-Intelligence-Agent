@@ -4,28 +4,16 @@ Enterprise AI Framework
 
 Customer Service
 
-Business logic layer for Customer operations.
+Business Logic Layer
 
 Author : Siba Prasad Dash
-Version : 1.0
-
-Responsibilities
-----------------
-- Customer business rules
-- Validation
-- Repository orchestration
-- DTO conversion
-- Transaction handling
-- Logging
+Project : Atlas Enterprise SQL Intelligence Agent
 =========================================================
 """
 
 from __future__ import annotations
 
-
 from typing import List
-from typing import Optional
-
 
 from app.models.customer import Customer
 
@@ -40,7 +28,7 @@ from app.services.base_service import BaseService
 
 class CustomerService(BaseService):
     """
-    Customer Business Service.
+    Customer Business Service
     """
 
     # =====================================================
@@ -51,61 +39,35 @@ class CustomerService(BaseService):
         self,
         customer_data: CustomerCreate,
     ) -> CustomerResponse:
-        """
-        Create new customer.
-        """
 
-        self.logger.info(
-            "Creating customer %s",
-            customer_data.customer_code,
-        )
-
-        # Duplicate validation
-
-        if self.uow.customer.customer_code_exists(
+        if self.customer_repo.customer_code_exists(
             customer_data.customer_code
         ):
-
             raise ValueError(
                 "Customer code already exists."
             )
 
-
-        if self.uow.customer.email_exists(
+        if self.customer_repo.email_exists(
             customer_data.email
         ):
-
             raise ValueError(
                 "Customer email already exists."
             )
-
 
         customer = Customer(
             **customer_data.model_dump()
         )
 
+        self.customer_repo.add(customer)
 
-        self.uow.customer.add(
-            customer
-        )
-
-
-        self.uow.commit()
-
-
-        self.logger.info(
-            "Customer created successfully ID=%s",
-            customer.id,
-        )
-
+        self.commit()
 
         return CustomerResponse.model_validate(
             customer
         )
 
-
     # =====================================================
-    # Get Customer By ID
+    # Get Customer
     # =====================================================
 
     def get_customer(
@@ -113,25 +75,13 @@ class CustomerService(BaseService):
         customer_id: int,
     ) -> CustomerResponse:
 
-        customer = (
-            self.uow.customer
-            .get_by_customer_id(
-                customer_id
-            )
+        customer = self.require_customer(
+            customer_id
         )
-
-
-        if customer is None:
-
-            raise ValueError(
-                "Customer not found."
-            )
-
 
         return CustomerResponse.model_validate(
             customer
         )
-
 
     # =====================================================
     # Get By Customer Code
@@ -142,14 +92,9 @@ class CustomerService(BaseService):
         customer_code: str,
     ) -> CustomerResponse:
 
-
-        customer = (
-            self.uow.customer
-            .get_by_customer_code(
-                customer_code
-            )
+        customer = self.customer_repo.get_by_customer_code(
+            customer_code
         )
-
 
         if customer is None:
 
@@ -157,11 +102,9 @@ class CustomerService(BaseService):
                 "Customer not found."
             )
 
-
         return CustomerResponse.model_validate(
             customer
         )
-
 
     # =====================================================
     # Get By Email
@@ -172,14 +115,9 @@ class CustomerService(BaseService):
         email: str,
     ) -> CustomerResponse:
 
-
-        customer = (
-            self.uow.customer
-            .get_by_email(
-                email
-            )
+        customer = self.customer_repo.get_by_email(
+            email
         )
-
 
         if customer is None:
 
@@ -187,11 +125,9 @@ class CustomerService(BaseService):
                 "Customer not found."
             )
 
-
         return CustomerResponse.model_validate(
             customer
         )
-
 
     # =====================================================
     # Get All Customers
@@ -201,52 +137,30 @@ class CustomerService(BaseService):
         self,
     ) -> List[CustomerResponse]:
 
-
-        customers = (
-            self.uow.customer
-            .get_all_customers()
-        )
-
+        customers = self.customer_repo.get_all_customers()
 
         return [
-
-            CustomerResponse.model_validate(
-                customer
-            )
-
-            for customer in customers
-
+            CustomerResponse.model_validate(c)
+            for c in customers
         ]
-
 
     # =====================================================
     # Search
     # =====================================================
 
-    def search_customers(
+    def search(
         self,
         keyword: str,
     ) -> List[CustomerResponse]:
 
-
-        customers = (
-            self.uow.customer
-            .search(
-                keyword
-            )
+        customers = self.customer_repo.search(
+            keyword
         )
 
-
         return [
-
-            CustomerResponse.model_validate(
-                customer
-            )
-
-            for customer in customers
-
+            CustomerResponse.model_validate(c)
+            for c in customers
         ]
-
 
     # =====================================================
     # Update Customer
@@ -258,29 +172,13 @@ class CustomerService(BaseService):
         customer_data: CustomerUpdate,
     ) -> CustomerResponse:
 
-
-        customer = (
-            self.uow.customer
-            .get_by_customer_id(
-                customer_id
-            )
+        customer = self.require_customer(
+            customer_id
         )
 
-
-        if customer is None:
-
-            raise ValueError(
-                "Customer not found."
-            )
-
-
-        update_data = (
-            customer_data
-            .model_dump(
-                exclude_unset=True
-            )
+        update_data = customer_data.model_dump(
+            exclude_unset=True
         )
-
 
         for field, value in update_data.items():
 
@@ -290,19 +188,15 @@ class CustomerService(BaseService):
                 value,
             )
 
-
-        self.uow.customer.update(
+        self.customer_repo.update(
             customer
         )
 
-
-        self.uow.commit()
-
+        self.commit()
 
         return CustomerResponse.model_validate(
             customer
         )
-
 
     # =====================================================
     # Delete Customer
@@ -313,70 +207,98 @@ class CustomerService(BaseService):
         customer_id: int,
     ) -> bool:
 
-
-        customer = (
-            self.uow.customer
-            .get_by_customer_id(
-                customer_id
-            )
+        customer = self.require_customer(
+            customer_id
         )
 
-
-        if customer is None:
-
-            return False
-
-
-        self.uow.customer.delete(
+        self.customer_repo.delete(
             customer
         )
 
-
-        self.uow.commit()
-
+        self.commit()
 
         return True
 
+    # =====================================================
+    # Customers By City
+    # =====================================================
+
+    def customers_by_city(
+        self,
+        city: str,
+    ):
+
+        return self.customer_repo.by_city(
+            city
+        )
 
     # =====================================================
-    # Region Filtering
+    # Customers By State
+    # =====================================================
+
+    def customers_by_state(
+        self,
+        state: str,
+    ):
+
+        return self.customer_repo.by_state(
+            state
+        )
+
+    # =====================================================
+    # Customers By Country
+    # =====================================================
+
+    def customers_by_country(
+        self,
+        country: str,
+    ):
+
+        return self.customer_repo.by_country(
+            country
+        )
+
+    # =====================================================
+    # Customers By Region
     # =====================================================
 
     def customers_by_region(
         self,
         region_id: int,
-    ) -> List[CustomerResponse]:
+    ):
 
-
-        customers = (
-            self.uow.customer
-            .by_region(
-                region_id
-            )
+        return self.customer_repo.by_region(
+            region_id
         )
-
-
-        return [
-
-            CustomerResponse.model_validate(
-                customer
-            )
-
-            for customer in customers
-
-        ]
-
 
     # =====================================================
     # Dashboard Summary
     # =====================================================
 
-    def customer_dashboard(
+    def dashboard_summary(
         self,
-    ) -> dict:
+    ):
 
+        return self.customer_repo.dashboard_summary()
 
-        return (
-            self.uow.customer
-            .dashboard_summary()
-        )
+    # =====================================================
+    # Statistics
+    # =====================================================
+
+    def total_customers(
+        self,
+    ):
+
+        return self.customer_repo.total_customers()
+
+    def customers_per_region(
+        self,
+    ):
+
+        return self.customer_repo.customers_per_region()
+
+    def customers_per_city(
+        self,
+    ):
+
+        return self.customer_repo.customers_per_city()

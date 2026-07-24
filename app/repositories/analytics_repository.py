@@ -1,80 +1,202 @@
 """
-=============================================================
+=========================================================
 Enterprise AI Framework
+
 Analytics Repository
-=============================================================
 
-Enterprise Analytics Repository
+Enterprise Business Intelligence Repository
 
-Provides reusable business intelligence queries across
-multiple entities.
-
-Author  : Siba Prasad Dash
-Version : 1.0
-=============================================================
+Author : Siba Prasad Dash
+Project : Atlas Enterprise SQL Intelligence Agent
+=========================================================
 """
 
 from __future__ import annotations
 
 from sqlalchemy import func
 
-from app.models.category import Category
 from app.models.customer import Customer
 from app.models.employee import Employee
-from app.models.inventory import Inventory
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.payment import Payment
 from app.models.product import Product
+from app.models.inventory import Inventory
 from app.models.region import Region
+from app.models.category import Category
 from app.models.supplier import Supplier
 
 
 class AnalyticsRepository:
+    """
+    Enterprise Analytics Repository
+    """
 
     def __init__(self, session):
 
         self.session = session
 
     # =====================================================
-    # SALES ANALYTICS
+    # Sales Summary
     # =====================================================
 
-    def total_sales(self):
+    def total_sales(self) -> float:
 
-        return (
+        value = (
+
             self.session.query(
-                func.sum(Order.total_amount)
-            ).scalar()
-            or 0
+
+                func.sum(
+                    Order.total_amount
+                )
+
+            )
+
+            .scalar()
+
         )
 
-    def total_orders(self):
-
-        return (
-            self.session.query(
-                func.count(Order.id)
-            ).scalar()
-        )
-
-    def average_order_value(self):
-
-        return (
-            self.session.query(
-                func.avg(Order.total_amount)
-            ).scalar()
-            or 0
+        return float(
+            value or 0
         )
 
     # =====================================================
-    # TOP PRODUCTS
+    # Total Orders
     # =====================================================
 
-    def top_products(self, limit=10):
+    def total_orders(self) -> int:
 
         return (
 
             self.session.query(
+
+                func.count(
+                    Order.id
+                )
+
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Average Order Value
+    # =====================================================
+
+    def average_order_value(self) -> float:
+
+        value = (
+
+            self.session.query(
+
+                func.avg(
+                    Order.total_amount
+                )
+
+            )
+
+            .scalar()
+
+        )
+
+        return float(
+            value or 0
+        )
+
+    # =====================================================
+    # Total Customers
+    # =====================================================
+
+    def total_customers(self) -> int:
+
+        return (
+
+            self.session.query(
+
+                func.count(
+                    Customer.id
+                )
+
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Total Employees
+    # =====================================================
+
+    def total_employees(self) -> int:
+
+        return (
+
+            self.session.query(
+
+                func.count(
+                    Employee.id
+                )
+
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Total Products
+    # =====================================================
+
+    def total_products(self) -> int:
+
+        return (
+
+            self.session.query(
+
+                func.count(
+                    Product.id
+                )
+
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Total Payments
+    # =====================================================
+
+    def total_payments(self) -> int:
+
+        return (
+
+            self.session.query(
+
+                func.count(
+                    Payment.id
+                )
+
+            )
+
+            .scalar()
+
+        )
+    # =====================================================
+    # Top Products
+    # =====================================================
+
+    def top_products(
+        self,
+        limit: int = 10,
+    ):
+
+        rows = (
+
+            self.session.query(
+
+                Product.product_code,
 
                 Product.product_name,
 
@@ -94,12 +216,16 @@ class AnalyticsRepository:
                 OrderItem.product_id,
             )
 
-            .group_by(Product.id)
+            .group_by(
+                Product.id
+            )
 
             .order_by(
+
                 func.sum(
                     OrderItem.line_total
                 ).desc()
+
             )
 
             .limit(limit)
@@ -108,13 +234,38 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "product_code":
+                    row.product_code,
+
+                "product_name":
+                    row.product_name,
+
+                "quantity_sold":
+                    int(row.quantity or 0),
+
+                "revenue":
+                    float(row.sales or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # TOP CUSTOMERS
+    # Top Customers
     # =====================================================
 
-    def top_customers(self, limit=10):
+    def top_customers(
+        self,
+        limit: int = 10,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
@@ -124,6 +275,10 @@ class AnalyticsRepository:
 
                 Customer.last_name,
 
+                func.count(
+                    Order.id
+                ).label("orders"),
+
                 func.sum(
                     Order.total_amount
                 ).label("sales"),
@@ -132,12 +287,16 @@ class AnalyticsRepository:
 
             .join(Order)
 
-            .group_by(Customer.id)
+            .group_by(
+                Customer.id
+            )
 
             .order_by(
+
                 func.sum(
                     Order.total_amount
                 ).desc()
+
             )
 
             .limit(limit)
@@ -146,13 +305,38 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "customer_code":
+                    row.customer_code,
+
+                "customer_name":
+                    f"{row.first_name} {row.last_name}",
+
+                "total_orders":
+                    row.orders,
+
+                "revenue":
+                    float(row.sales or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # TOP EMPLOYEES
+    # Top Employees
     # =====================================================
 
-    def top_employees(self, limit=10):
+    def top_employees(
+        self,
+        limit: int = 10,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
@@ -162,6 +346,10 @@ class AnalyticsRepository:
 
                 Employee.last_name,
 
+                func.count(
+                    Order.id
+                ).label("orders"),
+
                 func.sum(
                     Order.total_amount
                 ).label("sales"),
@@ -170,12 +358,16 @@ class AnalyticsRepository:
 
             .join(Order)
 
-            .group_by(Employee.id)
+            .group_by(
+                Employee.id
+            )
 
             .order_by(
+
                 func.sum(
                     Order.total_amount
                 ).desc()
+
             )
 
             .limit(limit)
@@ -184,21 +376,49 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "employee_code":
+                    row.employee_code,
+
+                "employee_name":
+                    f"{row.first_name} {row.last_name}",
+
+                "orders_processed":
+                    row.orders,
+
+                "revenue":
+                    float(row.sales or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # SALES BY REGION
+    # Sales By Region
     # =====================================================
 
-    def sales_by_region(self):
+    def sales_by_region(
+        self,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
                 Region.region_name,
 
+                func.count(
+                    Order.id
+                ).label("orders"),
+
                 func.sum(
                     Order.total_amount
-                ),
+                ).label("sales"),
 
             )
 
@@ -222,27 +442,53 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "region_name":
+                    row.region_name,
+
+                "total_orders":
+                    row.orders,
+
+                "total_sales":
+                    float(row.sales or 0),
+
+            }
+
+            for row in rows
+
+        ]
     # =====================================================
-    # SALES BY CATEGORY
+    # Sales By Category
     # =====================================================
 
     def sales_by_category(self):
 
-        return (
+        rows = (
 
             self.session.query(
 
                 Category.category_name,
 
-                func.sum(
-                    OrderItem.line_total
-                ),
+                func.sum(OrderItem.line_total).label("sales"),
+
+                func.sum(OrderItem.quantity).label("products"),
 
             )
 
-            .join(Product)
+            .select_from(Category)
 
-            .join(OrderItem)
+            .join(
+                Product,
+                Product.category_id == Category.id
+            )
+
+            .join(
+                OrderItem,
+                OrderItem.product_id == Product.id
+            )
 
             .group_by(
                 Category.category_name
@@ -252,41 +498,83 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "category_name": row.category_name,
+
+                "revenue": float(row.sales or 0),
+
+                "products_sold": int(row.products or 0),
+
+            }
+
+            for row in rows
+        ]
     # =====================================================
-    # SALES BY SUPPLIER
+    # Sales By Supplier
     # =====================================================
 
-    def sales_by_supplier(self):
+    def sales_by_supplier(
+        self,
+    ):
 
-        return (
-
+        rows = (
             self.session.query(
-
-                Supplier.supplier_name,
+                Supplier.supplier_name,func.sum(OrderItem.line_total).label("sales"),
 
                 func.sum(
-                    OrderItem.line_total
-                ),
+                    OrderItem.quantity
+                ).label("products"),
 
+                )
+
+            .select_from(Supplier)
+
+            .join(
+                Product,
+                Product.supplier_id == Supplier.id
             )
 
-            .join(Product)
-
-            .join(OrderItem)
+            .join(
+                OrderItem,
+                OrderItem.product_id == Product.id
+            )
 
             .group_by(
                 Supplier.supplier_name
             )
 
             .all()
-
         )
 
+        return [
+
+            {
+
+                "supplier_name":
+                    row.supplier_name,
+
+                "revenue":
+                    float(row.sales or 0),
+
+                "products_supplied":
+                    int(row.products or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # INVENTORY
+    # Inventory Value
     # =====================================================
 
-    def inventory_value(self):
+    def inventory_value(
+        self,
+    ) -> float:
 
         rows = (
 
@@ -299,9 +587,12 @@ class AnalyticsRepository:
             )
 
             .join(
+
                 Inventory,
+
                 Product.id ==
                 Inventory.product_id,
+
             )
 
             .all()
@@ -312,15 +603,23 @@ class AnalyticsRepository:
 
         for price, qty in rows:
 
-            total += price * qty
+            total += float(price) * qty
 
         return total
 
-    def low_stock_products(self):
+    # =====================================================
+    # Low Stock Products
+    # =====================================================
 
-        return (
+    def low_stock_products(
+        self,
+    ):
+
+        rows = (
 
             self.session.query(
+
+                Product.product_code,
 
                 Product.product_name,
 
@@ -343,11 +642,41 @@ class AnalyticsRepository:
 
         )
 
-    def out_of_stock_products(self):
+        return [
 
-        return (
+            {
+
+                "product_code":
+                    row.product_code,
+
+                "product_name":
+                    row.product_name,
+
+                "quantity":
+                    row.quantity_in_stock,
+
+                "reorder_level":
+                    row.reorder_level,
+
+            }
+
+            for row in rows
+
+        ]
+
+    # =====================================================
+    # Out Of Stock Products
+    # =====================================================
+
+    def out_of_stock_products(
+        self,
+    ):
+
+        rows = (
 
             self.session.query(
+
+                Product.product_code,
 
                 Product.product_name,
 
@@ -363,21 +692,43 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "product_code":
+                    row.product_code,
+
+                "product_name":
+                    row.product_name,
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # PAYMENTS
+    # Payment Summary
     # =====================================================
 
-    def payment_summary(self):
+    def payment_summary(
+        self,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
                 Payment.payment_status,
 
-                func.count(Payment.id),
+                func.count(
+                    Payment.id
+                ).label("transactions"),
 
-                func.sum(Payment.amount),
+                func.sum(
+                    Payment.amount
+                ).label("amount"),
 
             )
 
@@ -389,15 +740,46 @@ class AnalyticsRepository:
 
         )
 
-    def payment_method_summary(self):
+        return [
 
-        return (
+            {
+
+                "payment_status":
+                    str(row.payment_status),
+
+                "transactions":
+                    row.transactions,
+
+                "amount":
+                    float(row.amount or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
+    # =====================================================
+    # Payment Method Summary
+    # =====================================================
+
+    def payment_method_summary(
+        self,
+    ):
+
+        rows = (
 
             self.session.query(
 
                 Payment.payment_method,
 
-                func.count(Payment.id),
+                func.count(
+                    Payment.id
+                ).label("transactions"),
+
+                func.sum(
+                    Payment.amount
+                ).label("amount"),
 
             )
 
@@ -409,11 +791,31 @@ class AnalyticsRepository:
 
         )
 
+        return [
+
+            {
+
+                "payment_method":
+                    str(row.payment_method),
+
+                "transactions":
+                    row.transactions,
+
+                "amount":
+                    float(row.amount or 0),
+
+            }
+
+            for row in rows
+
+        ]
     # =====================================================
-    # EXECUTIVE DASHBOARD
+    # Sales Summary
     # =====================================================
 
-    def executive_dashboard(self):
+    def sales_summary(
+        self,
+    ) -> dict:
 
         return {
 
@@ -423,11 +825,59 @@ class AnalyticsRepository:
             "total_orders":
                 self.total_orders(),
 
-            "average_order":
+            "average_order_value":
                 self.average_order_value(),
+
+        }
+
+    # =====================================================
+    # Enterprise KPIs
+    # =====================================================
+
+    def enterprise_kpis(
+        self,
+    ) -> dict:
+
+        return {
+
+            "customers":
+                self.total_customers(),
+
+            "employees":
+                self.total_employees(),
+
+            "products":
+                self.total_products(),
+
+            "orders":
+                self.total_orders(),
+
+            "payments":
+                self.total_payments(),
+
+            "sales":
+                self.total_sales(),
 
             "inventory_value":
                 self.inventory_value(),
+
+        }
+
+    # =====================================================
+    # Executive Dashboard
+    # =====================================================
+
+    def executive_dashboard(
+        self,
+    ) -> dict:
+
+        return {
+
+            "sales_summary":
+                self.sales_summary(),
+
+            "enterprise_kpis":
+                self.enterprise_kpis(),
 
             "top_customers":
                 self.top_customers(5),
@@ -444,7 +894,100 @@ class AnalyticsRepository:
             "payment_summary":
                 self.payment_summary(),
 
-            "low_stock":
+            "low_stock_products":
                 self.low_stock_products(),
+
+        }
+
+    # =====================================================
+    # Complete Dashboard
+    # =====================================================
+
+    def complete_dashboard(
+        self,
+    ) -> dict:
+
+        return {
+
+            "executive":
+                self.executive_dashboard(),
+
+            "customers":
+                self.top_customers(),
+
+            "products":
+                self.top_products(),
+
+            "employees":
+                self.top_employees(),
+
+            "regions":
+                self.sales_by_region(),
+
+            "categories":
+                self.sales_by_category(),
+
+            "suppliers":
+                self.sales_by_supplier(),
+
+            "payments":
+                self.payment_summary(),
+
+            "payment_methods":
+                self.payment_method_summary(),
+
+            "inventory":
+
+                {
+
+                    "inventory_value":
+                        self.inventory_value(),
+
+                    "low_stock":
+                        self.low_stock_products(),
+
+                    "out_of_stock":
+                        self.out_of_stock_products(),
+
+                },
+
+        }
+
+    # =====================================================
+    # Repository Health
+    # =====================================================
+
+    def repository_health(
+        self,
+    ) -> dict:
+
+        return {
+
+            "repository":
+                "AnalyticsRepository",
+
+            "status":
+                "Healthy",
+
+            "version":
+                "1.0",
+
+            "entities":
+
+                [
+
+                    "Customer",
+
+                    "Employee",
+
+                    "Product",
+
+                    "Inventory",
+
+                    "Order",
+
+                    "Payment",
+
+                ],
 
         }

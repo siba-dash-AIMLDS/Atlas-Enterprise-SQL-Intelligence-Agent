@@ -1,62 +1,41 @@
 """
-=============================================================
+=========================================================
 Enterprise AI Framework
+
 Order Repository
-=============================================================
 
-Business Repository for Orders
+Business operations for Order entity.
 
-Supports
-
-✔ Order Retrieval
-✔ Customer Analytics
-✔ Employee Analytics
-✔ Date Filtering
-✔ Revenue Queries
-✔ Dashboard
-✔ Executive KPIs
-
-Author  : Siba Prasad Dash
-Version : 1.0
-
-Part 1: Imports, class definition, retrieval methods, search, customer/employee queries.
-Part 2: Revenue analytics, status analytics, date-range analytics.
-Part 3: Executive KPIs, dashboard methods, utility methods, documentation.
-
-=============================================================
+Author : Siba Prasad Dash
+Project : Atlas Enterprise SQL Intelligence Agent
+=========================================================
 """
 
 from __future__ import annotations
 
-from datetime import date
-from datetime import datetime
-from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import and_
-from sqlalchemy import desc
 from sqlalchemy import func
-from sqlalchemy import or_
+from sqlalchemy import desc
 
-from app.models.customer import Customer
-from app.models.employee import Employee
-from app.models.enums import OrderStatus
 from app.models.order import Order
+from app.models.order_item import OrderItem
+
 from app.repositories.base_repository import BaseRepository
 
 
-class OrderRepository(BaseRepository[Order]):
+class OrderRepository(
+    BaseRepository[Order]
+):
     """
-    Enterprise Order Repository
-
-    Contains all business logic related to Orders.
+    Order Repository
     """
 
     # =====================================================
-    # Basic Retrieval
+    # Get Order By ID
     # =====================================================
 
-    def get_order(
+    def get_by_order_id(
         self,
         order_id: int,
     ) -> Optional[Order]:
@@ -66,399 +45,396 @@ class OrderRepository(BaseRepository[Order]):
             order_id,
         )
 
+    # =====================================================
+    # Get Order By Number
+    # =====================================================
+
     def get_by_order_number(
         self,
         order_number: str,
     ) -> Optional[Order]:
 
         return (
+
             self.session.query(Order)
+
             .filter(
-                Order.order_number == order_number
+                Order.order_number
+                == order_number
             )
+
             .first()
+
         )
 
-    def get_all_orders(self):
+    # =====================================================
+    # Get All Orders
+    # =====================================================
+
+    def get_all_orders(
+        self,
+    ):
 
         return (
+
             self.session.query(Order)
-            .order_by(Order.order_date.desc())
-            .all()
-        )
 
-    # =====================================================
-    # Latest / Oldest
-    # =====================================================
-
-    def latest_orders(
-        self,
-        limit: int = 10,
-    ):
-
-        return (
-            self.session.query(Order)
-            .order_by(
-                Order.order_date.desc()
-            )
-            .limit(limit)
-            .all()
-        )
-
-    def oldest_orders(
-        self,
-        limit: int = 10,
-    ):
-
-        return (
-            self.session.query(Order)
-            .order_by(
-                Order.order_date
-            )
-            .limit(limit)
-            .all()
-        )
-
-    # =====================================================
-    # Customer Analytics
-    # =====================================================
-
-    def orders_by_customer(
-        self,
-        customer_id: int,
-    ):
-
-        return (
-            self.session.query(Order)
-            .filter(
-                Order.customer_id == customer_id
-            )
-            .all()
-        )
-
-    def customer_order_count(
-        self,
-        customer_id: int,
-    ) -> int:
-
-        return (
-            self.session.query(
-                func.count(Order.id)
-            )
-            .filter(
-                Order.customer_id == customer_id
-            )
-            .scalar()
-        )
-
-    def customer_total_revenue(
-        self,
-        customer_id: int,
-    ) -> Decimal:
-
-        revenue = (
-            self.session.query(
-                func.sum(
-                    Order.total_amount
-                )
-            )
-            .filter(
-                Order.customer_id == customer_id
-            )
-            .scalar()
-        )
-
-        return revenue or Decimal("0.00")
-
-    # =====================================================
-    # Employee Analytics
-    # =====================================================
-
-    def orders_by_employee(
-        self,
-        employee_id: int,
-    ):
-
-        return (
-            self.session.query(Order)
-            .filter(
-                Order.employee_id == employee_id
-            )
-            .all()
-        )
-
-    def employee_order_count(
-        self,
-        employee_id: int,
-    ):
-
-        return (
-            self.session.query(
-                func.count(Order.id)
-            )
-            .filter(
-                Order.employee_id == employee_id
-            )
-            .scalar()
-        )
-
-    def employee_sales(
-        self,
-        employee_id: int,
-    ):
-
-        total = (
-            self.session.query(
-                func.sum(
-                    Order.total_amount
-                )
-            )
-            .filter(
-                Order.employee_id == employee_id
-            )
-            .scalar()
-        )
-
-        return total or Decimal("0.00")
-
-    # =====================================================
-    # Search
-    # =====================================================
-
-    def search(
-        self,
-        keyword: str,
-    ):
-
-        pattern = f"%{keyword}%"
-
-        return (
-            self.session.query(Order)
-            .join(Customer)
-            .join(Employee)
-            .filter(
-                or_(
-
-                    Order.order_number.ilike(
-                        pattern
-                    ),
-
-                    Customer.first_name.ilike(
-                        pattern
-                    ),
-
-                    Customer.last_name.ilike(
-                        pattern
-                    ),
-
-                    Employee.first_name.ilike(
-                        pattern
-                    ),
-
-                    Employee.last_name.ilike(
-                        pattern
-                    ),
-                )
-            )
-            .all()
-        )
-
-    # =====================================================
-    # Date Queries
-    # =====================================================
-
-    def orders_on_date(
-        self,
-        order_date: date,
-    ):
-
-        return (
-            self.session.query(Order)
-            .filter(
-                func.date(
-                    Order.order_date
-                ) == order_date
-            )
-            .all()
-        )
-
-    def orders_between_dates(
-        self,
-        start_date: datetime,
-        end_date: datetime,
-    ):
-
-        return (
-            self.session.query(Order)
-            .filter(
-                and_(
-
-                    Order.order_date >= start_date,
-
-                    Order.order_date <= end_date,
-
-                )
-            )
             .order_by(
                 desc(Order.order_date)
             )
+
             .all()
+
         )
 
     # =====================================================
-    # Status
+    # Orders By Customer
     # =====================================================
 
-    def by_status(
+    def get_orders_by_customer(
         self,
-        status: OrderStatus,
+        customer_id: int,
     ):
 
         return (
+
             self.session.query(Order)
+
             .filter(
-                Order.order_status == status
+                Order.customer_id
+                == customer_id
             )
+
+            .order_by(
+                desc(Order.order_date)
+            )
+
             .all()
-        )
 
-    def completed_orders(self):
-
-        return self.by_status(
-            OrderStatus.COMPLETED
-        )
-
-    def pending_orders(self):
-
-        return self.by_status(
-            OrderStatus.PENDING
-        )
-
-    def cancelled_orders(self):
-
-        return self.by_status(
-            OrderStatus.CANCELLED
         )
 
     # =====================================================
-    # Statistics
+    # Orders By Employee
     # =====================================================
 
-    def total_orders(self):
+    def get_orders_by_employee(
+        self,
+        employee_id: int,
+    ):
 
         return (
+
+            self.session.query(Order)
+
+            .filter(
+                Order.employee_id
+                == employee_id
+            )
+
+            .order_by(
+                desc(Order.order_date)
+            )
+
+            .all()
+
+        )
+
+    # =====================================================
+    # Orders By Status
+    # =====================================================
+
+    def get_orders_by_status(
+        self,
+        order_status,
+    ):
+
+        return (
+
+            self.session.query(Order)
+
+            .filter(
+                Order.order_status
+                == order_status
+            )
+
+            .order_by(
+                desc(Order.order_date)
+            )
+
+            .all()
+
+        )
+        # =====================================================
+    # Add Order Item
+    # =====================================================
+
+    def add_order_item(
+        self,
+        order_id: int,
+        product_id: int,
+        quantity: int,
+        unit_price,
+        line_total,
+    ):
+
+        order_item = OrderItem(
+
+            order_id=order_id,
+
+            product_id=product_id,
+
+            quantity=quantity,
+
+            unit_price=unit_price,
+
+            line_total=line_total,
+
+        )
+
+        self.session.add(
+            order_item
+        )
+
+        return order_item
+
+    # =====================================================
+    # Get Order Items
+    # =====================================================
+
+    def get_order_items(
+        self,
+        order_id: int,
+    ):
+
+        return (
+
+            self.session.query(
+                OrderItem
+            )
+
+            .filter(
+                OrderItem.order_id
+                == order_id
+            )
+
+            .all()
+
+        )
+
+    # =====================================================
+    # Total Orders
+    # =====================================================
+
+    def total_orders(
+        self,
+    ) -> int:
+
+        return (
+
             self.session.query(
                 func.count(Order.id)
             )
+
             .scalar()
+
         )
 
-    def total_revenue(self):
+    # =====================================================
+    # Pending Orders
+    # =====================================================
 
-        total = (
+    def pending_orders(
+        self,
+    ) -> int:
+
+        return (
+
             self.session.query(
+                func.count(Order.id)
+            )
+
+            .filter(
+                Order.order_status == "Pending"
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Completed Orders
+    # =====================================================
+
+    def completed_orders(
+        self,
+    ) -> int:
+
+        return (
+
+            self.session.query(
+                func.count(Order.id)
+            )
+
+            .filter(
+                Order.order_status == "Completed"
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Cancelled Orders
+    # =====================================================
+
+    def cancelled_orders(
+        self,
+    ) -> int:
+
+        return (
+
+            self.session.query(
+                func.count(Order.id)
+            )
+
+            .filter(
+                Order.order_status == "Cancelled"
+            )
+
+            .scalar()
+
+        )
+
+    # =====================================================
+    # Total Revenue
+    # =====================================================
+
+    def total_revenue(
+        self,
+    ):
+
+        value = (
+
+            self.session.query(
+
                 func.sum(
                     Order.total_amount
                 )
+
             )
+
             .scalar()
+
         )
 
-        return total or Decimal("0.00")
-
-    def average_order_value(self):
-
-        avg = (
-            self.session.query(
-                func.avg(
-                    Order.total_amount
-                )
-            )
-            .scalar()
+        return float(
+            value or 0
         )
-
-        return avg or Decimal("0.00")
-
-    def maximum_order_value(self):
-
-        return (
-            self.session.query(
-                func.max(
-                    Order.total_amount
-                )
-            )
-            .scalar()
-        )
-
-    def minimum_order_value(self):
-
-        return (
-            self.session.query(
-                func.min(
-                    Order.total_amount
-                )
-            )
-            .scalar()
-        )
-
-    # Part 2 (Business Intelligence) 
-    # =====================================================
-    # Revenue Analytics
+        # =====================================================
+    # Orders Per Customer
     # =====================================================
 
-    def revenue_by_customer(self):
+    def orders_per_customer(
+        self,
+    ):
 
-        return (
+        rows = (
+
             self.session.query(
-                Customer.customer_code,
-                Customer.first_name,
-                Customer.last_name,
-                func.count(Order.id).label("orders"),
-                func.sum(Order.total_amount).label("revenue"),
+
+                Order.customer_id,
+
+                func.count(
+                    Order.id
+                ).label("count"),
+
             )
-            .join(
-                Order,
-                Customer.id == Order.customer_id,
-            )
+
             .group_by(
-                Customer.id,
+                Order.customer_id
             )
+
             .order_by(
-                func.sum(Order.total_amount).desc()
+                Order.customer_id
             )
+
             .all()
+
         )
 
-    def revenue_by_employee(self):
+        return [
 
-        return (
+            {
+
+                "customer_id":
+                    row.customer_id,
+
+                "count":
+                    row.count,
+
+            }
+
+            for row in rows
+
+        ]
+
+    # =====================================================
+    # Orders Per Employee
+    # =====================================================
+
+    def orders_per_employee(
+        self,
+    ):
+
+        rows = (
+
             self.session.query(
-                Employee.employee_code,
-                Employee.first_name,
-                Employee.last_name,
-                func.count(Order.id).label("orders"),
-                func.sum(Order.total_amount).label("revenue"),
+
+                Order.employee_id,
+
+                func.count(
+                    Order.id
+                ).label("count"),
+
             )
-            .join(
-                Order,
-                Employee.id == Order.employee_id,
-            )
+
             .group_by(
-                Employee.id,
+                Order.employee_id
             )
+
             .order_by(
-                func.sum(Order.total_amount).desc()
+                Order.employee_id
             )
+
             .all()
+
         )
 
+        return [
+
+            {
+
+                "employee_id":
+                    row.employee_id,
+
+                "count":
+                    row.count,
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # Monthly Revenue
+    # Sales By Month
     # =====================================================
 
-    def monthly_revenue(self):
+    def sales_by_month(
+        self,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
@@ -469,7 +445,7 @@ class OrderRepository(BaseRepository[Order]):
 
                 func.sum(
                     Order.total_amount
-                ).label("revenue"),
+                ).label("sales"),
 
             )
 
@@ -481,254 +457,137 @@ class OrderRepository(BaseRepository[Order]):
 
         )
 
+        return [
+
+            {
+
+                "month":
+                    row.month,
+
+                "sales":
+                    float(row.sales or 0),
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # Daily Revenue
+    # Top Products
     # =====================================================
 
-    def daily_revenue(self):
+    def top_products(
+        self,
+    ):
 
-        return (
+        rows = (
 
             self.session.query(
 
-                func.date(
-                    Order.order_date
-                ),
+                OrderItem.product_id,
 
                 func.sum(
-                    Order.total_amount
-                ),
+                    OrderItem.quantity
+                ).label("quantity"),
 
             )
 
             .group_by(
-                func.date(
-                    Order.order_date
-                )
+                OrderItem.product_id
             )
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Yearly Revenue
-    # =====================================================
-
-    def yearly_revenue(self):
-
-        return (
-
-            self.session.query(
-
-                func.strftime(
-                    "%Y",
-                    Order.order_date,
-                ),
-
-                func.sum(
-                    Order.total_amount
-                ),
-
-            )
-
-            .group_by(
-                func.strftime(
-                    "%Y",
-                    Order.order_date,
-                )
-            )
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Largest Orders
-    # =====================================================
-
-    def largest_orders(
-        self,
-        limit: int = 10,
-    ):
-
-        return (
-
-            self.session.query(Order)
-
-            .order_by(
-                Order.total_amount.desc()
-            )
-
-            .limit(limit)
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Smallest Orders
-    # =====================================================
-
-    def smallest_orders(
-        self,
-        limit: int = 10,
-    ):
-
-        return (
-
-            self.session.query(Order)
-
-            .order_by(
-                Order.total_amount
-            )
-
-            .limit(limit)
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Top Customers
-    # =====================================================
-
-    def top_customers(
-        self,
-        limit: int = 10,
-    ):
-
-        return (
-
-            self.session.query(
-
-                Customer,
-
-                func.sum(
-                    Order.total_amount
-                ).label(
-                    "revenue"
-                ),
-
-            )
-
-            .join(Order)
-
-            .group_by(Customer.id)
 
             .order_by(
                 func.sum(
-                    Order.total_amount
+                    OrderItem.quantity
                 ).desc()
             )
 
-            .limit(limit)
+            .limit(10)
 
             .all()
 
         )
 
+        return [
+
+            {
+
+                "product_id":
+                    row.product_id,
+
+                "quantity":
+                    row.quantity,
+
+            }
+
+            for row in rows
+
+        ]
+
     # =====================================================
-    # Top Employees
+    # Dashboard Summary
     # =====================================================
 
-    def top_employees(
+    def dashboard_summary(
         self,
-        limit: int = 10,
-    ):
-
-        return (
-
-            self.session.query(
-
-                Employee,
-
-                func.sum(
-                    Order.total_amount
-                ).label(
-                    "sales"
-                ),
-
-            )
-
-            .join(Order)
-
-            .group_by(Employee.id)
-
-            .order_by(
-                func.sum(
-                    Order.total_amount
-                ).desc()
-            )
-
-            .limit(limit)
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Order Status Summary
-    # =====================================================
-
-    def order_status_summary(self):
-
-        return (
-
-            self.session.query(
-
-                Order.order_status,
-
-                func.count(
-                    Order.id
-                ),
-
-            )
-
-            .group_by(
-                Order.order_status
-            )
-
-            .all()
-
-        )
-
-    # =====================================================
-    # Executive Dashboard
-    # =====================================================
-
-    def dashboard_summary(self):
+    ) -> dict:
 
         return {
 
-            "orders":
+            "total_orders":
                 self.total_orders(),
 
-            "revenue":
+            "pending_orders":
+                self.pending_orders(),
+
+            "completed_orders":
+                self.completed_orders(),
+
+            "cancelled_orders":
+                self.cancelled_orders(),
+
+            "total_revenue":
                 self.total_revenue(),
 
-            "average_order":
-                self.average_order_value(),
+        }
 
-            "largest_order":
-                self.maximum_order_value(),
+    # =====================================================
+    # Order Exists
+    # =====================================================
 
-            "smallest_order":
-                self.minimum_order_value(),
+    def order_exists(
+        self,
+        order_number: str,
+    ) -> bool:
 
-            "completed":
-                len(
-                    self.completed_orders()
-                ),
+        return (
 
-            "pending":
-                len(
-                    self.pending_orders()
-                ),
+            self.get_by_order_number(
+                order_number
+            )
 
-            "cancelled":
-                len(
-                    self.cancelled_orders()
-                ),
+            is not None
+
+        )
+
+    # =====================================================
+    # Repository Health
+    # =====================================================
+
+    def repository_health(
+        self,
+    ) -> dict:
+
+        return {
+
+            "repository":
+                "OrderRepository",
+
+            "status":
+                "Healthy",
+
+            "records":
+                self.total_orders(),
 
         }

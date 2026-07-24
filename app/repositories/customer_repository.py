@@ -163,26 +163,44 @@ class CustomerRepository(BaseRepository[Customer]):
 
     def customers_per_region(self):
 
-        return (
+        rows = (
             self.session.query(
                 Customer.region_id,
-                func.count(Customer.id),
+                func.count(Customer.id).label("count"),
             )
             .group_by(Customer.region_id)
             .all()
         )
 
+        return [
+            {
+                "region_id": row.region_id,
+                "count": row.count,
+            }
+            for row in rows
+        ]
+
     def customers_per_city(self):
 
-        return (
+        
+
+        rows = (
             self.session.query(
                 Customer.city,
-                func.count(Customer.id),
+                func.count(Customer.id).label("count"),
             )
             .group_by(Customer.city)
             .order_by(Customer.city)
             .all()
         )
+
+        return [
+            {
+                "city": row.city,
+                "count": row.count,
+            }
+            for row in rows
+        ]
 
     # --------------------------------------------------
     # Validation

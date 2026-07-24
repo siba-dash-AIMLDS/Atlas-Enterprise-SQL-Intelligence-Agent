@@ -5,7 +5,7 @@ Enterprise AI Framework
 Payment Schema
 
 Author : Siba Prasad Dash
-Version : 1.0
+Project : Atlas Enterprise SQL Intelligence Agent
 =========================================================
 """
 
@@ -14,6 +14,9 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
+from pydantic import ConfigDict
+from pydantic import Field
+
 from app.models.enums import (
     PaymentMethod,
     PaymentStatus,
@@ -21,6 +24,10 @@ from app.models.enums import (
 
 from .base_schema import BaseSchema
 
+
+# =====================================================
+# Base
+# =====================================================
 
 class PaymentBase(BaseSchema):
     """
@@ -35,10 +42,14 @@ class PaymentBase(BaseSchema):
 
     payment_status: PaymentStatus
 
-    amount: Decimal
+    amount: Decimal = Field(gt=0)
 
     payment_date: datetime | None = None
 
+
+# =====================================================
+# Create
+# =====================================================
 
 class PaymentCreate(PaymentBase):
     """
@@ -47,6 +58,10 @@ class PaymentCreate(PaymentBase):
 
     pass
 
+
+# =====================================================
+# Update
+# =====================================================
 
 class PaymentUpdate(BaseSchema):
     """
@@ -60,9 +75,17 @@ class PaymentUpdate(BaseSchema):
     amount: Decimal | None = None
 
 
+# =====================================================
+# Response
+# =====================================================
+
 class PaymentResponse(PaymentBase):
     """
     Payment Response DTO
     """
 
     id: int
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

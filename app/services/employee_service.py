@@ -7,7 +7,7 @@ Employee Service
 Business logic layer for Employee operations.
 
 Author : Siba Prasad Dash
-Version : 1.0
+Project : Atlas Enterprise SQL Intelligence Agent
 
 Responsibilities
 ----------------
@@ -48,18 +48,13 @@ class EmployeeService(BaseService):
         self,
         employee_data: EmployeeCreate,
     ) -> EmployeeResponse:
-        """
-        Create a new employee.
-        """
 
         self.logger.info(
             "Creating employee %s",
             employee_data.employee_code,
         )
 
-        # Duplicate employee code check
-
-        if self.uow.employee.employee_exists(
+        if self.employee_repo.employee_exists(
             employee_data.employee_code
         ):
 
@@ -67,10 +62,7 @@ class EmployeeService(BaseService):
                 "Employee code already exists."
             )
 
-
-        # Duplicate email check
-
-        if self.uow.employee.get_by_email(
+        if self.employee_repo.get_by_email(
             employee_data.email
         ):
 
@@ -78,50 +70,36 @@ class EmployeeService(BaseService):
                 "Employee email already exists."
             )
 
-
         employee = Employee(
             **employee_data.model_dump()
         )
 
+        self.employee_repo.add(employee)
 
-        self.uow.employee.add(
-            employee
-        )
-
-
-        self.uow.commit()
-
+        self.commit()
 
         self.logger.info(
             "Employee created successfully ID=%s",
             employee.id,
         )
 
-
         return EmployeeResponse.model_validate(
             employee
         )
 
-
     # =====================================================
-    # Get Employee By ID
+    # Get Employee
     # =====================================================
 
     def get_employee(
         self,
         employee_id: int,
     ) -> EmployeeResponse:
-        """
-        Retrieve employee by ID.
-        """
 
         employee = (
-            self.uow.employee
-            .get_by_employee_id(
-                employee_id
-            )
+            self.employee_repo
+            .get_by_employee_id(employee_id)
         )
-
 
         if employee is None:
 
@@ -129,14 +107,12 @@ class EmployeeService(BaseService):
                 "Employee not found."
             )
 
-
         return EmployeeResponse.model_validate(
             employee
         )
 
-
     # =====================================================
-    # Get By Employee Code
+    # Get Employee By Code
     # =====================================================
 
     def get_employee_by_code(
@@ -144,14 +120,12 @@ class EmployeeService(BaseService):
         employee_code: str,
     ) -> EmployeeResponse:
 
-
         employee = (
-            self.uow.employee
+            self.employee_repo
             .get_by_employee_code(
                 employee_code
             )
         )
-
 
         if employee is None:
 
@@ -159,14 +133,12 @@ class EmployeeService(BaseService):
                 "Employee not found."
             )
 
-
         return EmployeeResponse.model_validate(
             employee
         )
 
-
     # =====================================================
-    # Get By Email
+    # Get Employee By Email
     # =====================================================
 
     def get_employee_by_email(
@@ -174,14 +146,10 @@ class EmployeeService(BaseService):
         email: str,
     ) -> EmployeeResponse:
 
-
         employee = (
-            self.uow.employee
-            .get_by_email(
-                email
-            )
+            self.employee_repo
+            .get_by_email(email)
         )
-
 
         if employee is None:
 
@@ -189,11 +157,9 @@ class EmployeeService(BaseService):
                 "Employee not found."
             )
 
-
         return EmployeeResponse.model_validate(
             employee
         )
-
 
     # =====================================================
     # Get All Employees
@@ -203,12 +169,10 @@ class EmployeeService(BaseService):
         self,
     ) -> List[EmployeeResponse]:
 
-
         employees = (
-            self.uow.employee
+            self.employee_repo
             .get_all_employees()
         )
-
 
         return [
 
@@ -219,26 +183,22 @@ class EmployeeService(BaseService):
             for employee in employees
 
         ]
-
 
     # =====================================================
     # Search Employees
     # =====================================================
 
-    def search_employees(
+    def search(
         self,
         keyword: str,
     ) -> List[EmployeeResponse]:
 
-
         employees = (
-            self.uow.employee
-            .search(
+            self.employee_repo.search(
                 keyword
             )
         )
 
-
         return [
 
             EmployeeResponse.model_validate(
@@ -248,67 +208,7 @@ class EmployeeService(BaseService):
             for employee in employees
 
         ]
-
-
-    # =====================================================
-    # Filter By Designation
-    # =====================================================
-
-    def employees_by_designation(
-        self,
-        designation: str,
-    ) -> List[EmployeeResponse]:
-
-
-        employees = (
-            self.uow.employee
-            .by_designation(
-                designation
-            )
-        )
-
-
-        return [
-
-            EmployeeResponse.model_validate(
-                employee
-            )
-
-            for employee in employees
-
-        ]
-
-
-    # =====================================================
-    # Filter By Region
-    # =====================================================
-
-    def employees_by_region(
-        self,
-        region_id: int,
-    ) -> List[EmployeeResponse]:
-
-
-        employees = (
-            self.uow.employee
-            .by_region(
-                region_id
-            )
-        )
-
-
-        return [
-
-            EmployeeResponse.model_validate(
-                employee
-            )
-
-            for employee in employees
-
-        ]
-
-
-    # =====================================================
+        # =====================================================
     # Update Employee
     # =====================================================
 
@@ -318,29 +218,13 @@ class EmployeeService(BaseService):
         employee_data: EmployeeUpdate,
     ) -> EmployeeResponse:
 
-
-        employee = (
-            self.uow.employee
-            .get_by_employee_id(
-                employee_id
-            )
+        employee = self.require_employee(
+            employee_id
         )
 
-
-        if employee is None:
-
-            raise ValueError(
-                "Employee not found."
-            )
-
-
-        update_data = (
-            employee_data
-            .model_dump(
-                exclude_unset=True
-            )
+        update_data = employee_data.model_dump(
+            exclude_unset=True
         )
-
 
         for field, value in update_data.items():
 
@@ -350,19 +234,20 @@ class EmployeeService(BaseService):
                 value,
             )
 
-
-        self.uow.employee.update(
+        self.employee_repo.update(
             employee
         )
 
+        self.commit()
 
-        self.uow.commit()
-
+        self.logger.info(
+            "Employee updated successfully ID=%s",
+            employee.id,
+        )
 
         return EmployeeResponse.model_validate(
             employee
         )
-
 
     # =====================================================
     # Delete Employee
@@ -373,41 +258,211 @@ class EmployeeService(BaseService):
         employee_id: int,
     ) -> bool:
 
-
-        employee = (
-            self.uow.employee
-            .get_by_employee_id(
-                employee_id
-            )
+        employee = self.require_employee(
+            employee_id
         )
 
-
-        if employee is None:
-
-            return False
-
-
-        self.uow.employee.delete(
+        self.employee_repo.delete(
             employee
         )
 
+        self.commit()
 
-        self.uow.commit()
-
+        self.logger.info(
+            "Employee deleted successfully ID=%s",
+            employee.id,
+        )
 
         return True
 
+    # =====================================================
+    # Employee By Designation
+    # =====================================================
+
+    def employees_by_designation(
+        self,
+        designation: str,
+    ) -> List[EmployeeResponse]:
+
+        employees = (
+            self.employee_repo.by_designation(
+                designation
+            )
+        )
+
+        return [
+
+            EmployeeResponse.model_validate(
+                employee
+            )
+
+            for employee in employees
+
+        ]
+
+    # =====================================================
+    # Employee By Region
+    # =====================================================
+
+    def employees_by_region(
+        self,
+        region_id: int,
+    ) -> List[EmployeeResponse]:
+
+        employees = (
+            self.employee_repo.by_region(
+                region_id
+            )
+        )
+
+        return [
+
+            EmployeeResponse.model_validate(
+                employee
+            )
+
+            for employee in employees
+
+        ]
 
     # =====================================================
     # Dashboard Summary
     # =====================================================
 
-    def employee_dashboard(
+    def dashboard_summary(
         self,
     ) -> dict:
 
-
         return (
-            self.uow.employee
+            self.employee_repo
             .dashboard_summary()
         )
+
+    # =====================================================
+    # Wrapper Methods
+    # (Keeps API naming consistent)
+    # =====================================================
+
+    def by_designation(
+        self,
+        designation: str,
+    ) -> List[EmployeeResponse]:
+
+        return self.employees_by_designation(
+            designation
+        )
+
+    def by_region(
+        self,
+        region_id: int,
+    ) -> List[EmployeeResponse]:
+
+        return self.employees_by_region(
+            region_id
+        )
+        # =====================================================
+    # Statistics
+    # =====================================================
+
+    def total_employees(
+        self,
+    ) -> int:
+        """
+        Total Employees
+        """
+
+        return (
+            self.employee_repo
+            .total_employees()
+        )
+
+    def employees_per_region(
+        self,
+    ):
+        """
+        Employees Per Region
+        """
+
+        return (
+            self.employee_repo
+            .employees_per_region()
+        )
+
+    def employees_by_designation_statistics(
+        self,
+    ):
+        """
+        Employee count by designation.
+        (Used for Statistics API)
+        """
+
+        return (
+            self.employee_repo
+            .employees_by_designation()
+        )
+
+    # =====================================================
+    # Compatibility Wrapper
+    # =====================================================
+
+    def employees_by_designation(
+        self,
+        designation: str | None = None,
+    ):
+        """
+        Supports both:
+
+        GET /designation/{designation}
+
+        and
+
+        Statistics API
+        """
+
+        if designation is None:
+
+            return (
+                self.employee_repo
+                .employees_by_designation()
+            )
+
+        employees = (
+            self.employee_repo
+            .by_designation(
+                designation
+            )
+        )
+
+        return [
+
+            EmployeeResponse.model_validate(
+                employee
+            )
+
+            for employee in employees
+
+        ]
+
+    # =====================================================
+    # Require Employee
+    # =====================================================
+
+    def require_employee(
+        self,
+        employee_id: int,
+    ) -> Employee:
+
+        employee = (
+            self.employee_repo
+            .get_by_employee_id(
+                employee_id
+            )
+        )
+
+        if employee is None:
+
+            raise ValueError(
+                f"Employee {employee_id} not found."
+            )
+
+        return employee

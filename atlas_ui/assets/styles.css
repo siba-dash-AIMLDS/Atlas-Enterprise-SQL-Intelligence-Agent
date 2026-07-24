@@ -1,0 +1,33 @@
+/* =========================================================
+   Atlas Enterprise SQL Intelligence Agent
+   Custom Streamlit Theme
+   ========================================================= */
+
+.main .block-container {
+    padding-top: 1rem;
+    padding-bottom: 2rem;
+}
+
+h1, h2, h3 {
+    color: #1F4E79;
+    font-weight: 700;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #F5F7FA;
+}
+
+div[data-testid="metric-container"] {
+    border: 1px solid #E0E0E0;
+    border-radius: 8px;
+    padding: 10px;
+    background-color: white;
+}
+
+footer {
+    visibility: hidden;
+}
+
+header {
+    visibility: hidden;
+}

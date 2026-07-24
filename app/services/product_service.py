@@ -7,21 +7,31 @@ Product Service
 Business logic layer for Product operations.
 
 Author : Siba Prasad Dash
-Version : 1.0
+Project : Atlas Enterprise SQL Intelligence Agent
+
+Responsibilities
+----------------
+- Product business rules
+- Validation
+- Repository orchestration
+- DTO conversion
+- Transaction handling
+- Logging
 =========================================================
 """
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import List
 
 from app.models.product import Product
+
 from app.schemas.product_schema import (
     ProductCreate,
     ProductUpdate,
     ProductResponse,
 )
+
 from app.services.base_service import BaseService
 
 
@@ -40,41 +50,52 @@ class ProductService(BaseService):
     ) -> ProductResponse:
 
         self.logger.info(
-            "Creating Product %s",
+            "Creating product %s",
             product_data.product_code,
         )
 
-        if self.uow.product.product_exists(
+        if self.product_repo.product_exists(
             product_data.product_code
         ):
+
             raise ValueError(
                 "Product code already exists."
             )
 
-        if product_data.unit_price <= Decimal("0"):
+        if not self.product_repo.category_exists(
+            product_data.category_id
+        ):
+
             raise ValueError(
-                "Unit price must be greater than zero."
+                "Invalid Category."
             )
 
-        if product_data.cost_price < Decimal("0"):
+        if not self.product_repo.supplier_exists(
+            product_data.supplier_id
+        ):
+
             raise ValueError(
-                "Cost price cannot be negative."
+                "Invalid Supplier."
             )
 
         product = Product(
             **product_data.model_dump()
         )
 
-        self.uow.product.add(product)
+        self.product_repo.add(
+            product
+        )
 
-        self.uow.commit()
+        self.commit()
 
         self.logger.info(
             "Product created successfully ID=%s",
             product.id,
         )
 
-        return ProductResponse.model_validate(product)
+        return ProductResponse.model_validate(
+            product
+        )
 
     # =====================================================
     # Get Product
@@ -85,14 +106,22 @@ class ProductService(BaseService):
         product_id: int,
     ) -> ProductResponse:
 
-        product = self.uow.product.get_by_product_id(
-            product_id
+        product = (
+            self.product_repo
+            .get_by_product_id(
+                product_id
+            )
         )
 
         if product is None:
-            raise ValueError("Product not found.")
 
-        return ProductResponse.model_validate(product)
+            raise ValueError(
+                "Product not found."
+            )
+
+        return ProductResponse.model_validate(
+            product
+        )
 
     # =====================================================
     # Get Product By Code
@@ -103,14 +132,22 @@ class ProductService(BaseService):
         product_code: str,
     ) -> ProductResponse:
 
-        product = self.uow.product.get_by_product_code(
-            product_code
+        product = (
+            self.product_repo
+            .get_by_product_code(
+                product_code
+            )
         )
 
         if product is None:
-            raise ValueError("Product not found.")
 
-        return ProductResponse.model_validate(product)
+            raise ValueError(
+                "Product not found."
+            )
+
+        return ProductResponse.model_validate(
+            product
+        )
 
     # =====================================================
     # Get All Products
@@ -120,66 +157,46 @@ class ProductService(BaseService):
         self,
     ) -> List[ProductResponse]:
 
-        products = self.uow.product.get_all_products()
+        products = (
+            self.product_repo
+            .get_all_products()
+        )
 
         return [
-            ProductResponse.model_validate(product)
+
+            ProductResponse.model_validate(
+                product
+            )
+
             for product in products
+
         ]
 
     # =====================================================
-    # Search
+    # Search Products
     # =====================================================
 
-    def search_products(
+    def search(
         self,
         keyword: str,
     ) -> List[ProductResponse]:
 
-        products = self.uow.product.search(keyword)
-
-        return [
-            ProductResponse.model_validate(product)
-            for product in products
-        ]
-
-    # =====================================================
-    # Category Filter
-    # =====================================================
-
-    def products_by_category(
-        self,
-        category_id: int,
-    ) -> List[ProductResponse]:
-
-        products = self.uow.product.by_category(
-            category_id
+        products = (
+            self.product_repo.search(
+                keyword
+            )
         )
 
         return [
-            ProductResponse.model_validate(product)
+
+            ProductResponse.model_validate(
+                product
+            )
+
             for product in products
+
         ]
-
-    # =====================================================
-    # Supplier Filter
-    # =====================================================
-
-    def products_by_supplier(
-        self,
-        supplier_id: int,
-    ) -> List[ProductResponse]:
-
-        products = self.uow.product.by_supplier(
-            supplier_id
-        )
-
-        return [
-            ProductResponse.model_validate(product)
-            for product in products
-        ]
-
-    # =====================================================
+        # =====================================================
     # Update Product
     # =====================================================
 
@@ -189,41 +206,60 @@ class ProductService(BaseService):
         product_data: ProductUpdate,
     ) -> ProductResponse:
 
-        product = self.uow.product.get_by_product_id(
+        product = self.require_product(
             product_id
         )
-
-        if product is None:
-            raise ValueError("Product not found.")
 
         update_data = product_data.model_dump(
             exclude_unset=True
         )
 
         if (
-            "unit_price" in update_data
-            and update_data["unit_price"] <= Decimal("0")
+            "category_id" in update_data
+            and
+            not self.product_repo.category_exists(
+                update_data["category_id"]
+            )
         ):
+
             raise ValueError(
-                "Unit price must be greater than zero."
+                "Invalid Category."
             )
 
         if (
-            "cost_price" in update_data
-            and update_data["cost_price"] < Decimal("0")
+            "supplier_id" in update_data
+            and
+            not self.product_repo.supplier_exists(
+                update_data["supplier_id"]
+            )
         ):
+
             raise ValueError(
-                "Cost price cannot be negative."
+                "Invalid Supplier."
             )
 
         for field, value in update_data.items():
-            setattr(product, field, value)
 
-        self.uow.product.update(product)
+            setattr(
+                product,
+                field,
+                value,
+            )
 
-        self.uow.commit()
+        self.product_repo.update(
+            product
+        )
 
-        return ProductResponse.model_validate(product)
+        self.commit()
+
+        self.logger.info(
+            "Product updated successfully ID=%s",
+            product.id,
+        )
+
+        return ProductResponse.model_validate(
+            product
+        )
 
     # =====================================================
     # Delete Product
@@ -234,41 +270,229 @@ class ProductService(BaseService):
         product_id: int,
     ) -> bool:
 
-        product = self.uow.product.get_by_product_id(
+        product = self.require_product(
             product_id
         )
 
-        if product is None:
-            return False
+        self.product_repo.delete(
+            product
+        )
 
-        self.uow.product.delete(product)
+        self.commit()
 
-        self.uow.commit()
+        self.logger.info(
+            "Product deleted successfully ID=%s",
+            product.id,
+        )
 
         return True
 
     # =====================================================
-    # Inventory
+    # Products By Category
     # =====================================================
 
-    def low_stock_products(self):
+    def products_by_category(
+        self,
+        category_id: int,
+    ) -> List[ProductResponse]:
 
-        return self.uow.product.low_stock_products()
+        products = (
+            self.product_repo.by_category(
+                category_id
+            )
+        )
 
-    def out_of_stock_products(self):
+        return [
 
-        return self.uow.product.out_of_stock_products()
+            ProductResponse.model_validate(
+                product
+            )
 
-    def inventory_value(self):
+            for product in products
 
-        return self.uow.product.inventory_value()
+        ]
 
     # =====================================================
-    # Dashboard
+    # Products By Supplier
     # =====================================================
 
-    def product_dashboard(
+    def products_by_supplier(
+        self,
+        supplier_id: int,
+    ) -> List[ProductResponse]:
+
+        products = (
+            self.product_repo.by_supplier(
+                supplier_id
+            )
+        )
+
+        return [
+
+            ProductResponse.model_validate(
+                product
+            )
+
+            for product in products
+
+        ]
+
+    # =====================================================
+    # Low Stock Products
+    # =====================================================
+
+    def low_stock_products(
+        self,
+        threshold: int = 10,
+    ) -> List[ProductResponse]:
+
+        products = (
+            self.product_repo.low_stock_products(
+                threshold
+            )
+        )
+
+        return [
+
+            ProductResponse.model_validate(
+                product
+            )
+
+            for product in products
+
+        ]
+
+    # =====================================================
+    # Out Of Stock Products
+    # =====================================================
+
+    def out_of_stock_products(
+        self,
+    ) -> List[ProductResponse]:
+
+        products = (
+            self.product_repo.out_of_stock_products()
+        )
+
+        return [
+
+            ProductResponse.model_validate(
+                product
+            )
+
+            for product in products
+
+        ]
+
+    # =====================================================
+    # Dashboard Summary
+    # =====================================================
+
+    def dashboard_summary(
         self,
     ) -> dict:
 
-        return self.uow.product.dashboard_summary()
+        return (
+            self.product_repo
+            .dashboard_summary()
+        )
+
+    # =====================================================
+    # Compatibility Wrappers
+    # =====================================================
+
+    def by_category(
+        self,
+        category_id: int,
+    ):
+
+        return self.products_by_category(
+            category_id
+        )
+
+    def by_supplier(
+        self,
+        supplier_id: int,
+    ):
+
+        return self.products_by_supplier(
+            supplier_id
+        )
+        # =====================================================
+    # Statistics
+    # =====================================================
+
+    def total_products(
+        self,
+    ) -> int:
+        """
+        Total Products.
+        """
+
+        return (
+            self.product_repo
+            .total_products()
+        )
+
+    def products_per_category(
+        self,
+    ):
+        """
+        Products grouped by Category.
+        """
+
+        return (
+            self.product_repo
+            .products_per_category()
+        )
+
+    def products_per_supplier(
+        self,
+    ):
+        """
+        Products grouped by Supplier.
+        """
+
+        return (
+            self.product_repo
+            .products_per_supplier()
+        )
+
+    def inventory_value(
+        self,
+    ) -> float:
+        """
+        Total Inventory Value.
+        """
+
+        return (
+            self.product_repo
+            .inventory_value()
+        )
+
+    # =====================================================
+    # Require Product
+    # =====================================================
+
+    def require_product(
+        self,
+        product_id: int,
+    ) -> Product:
+        """
+        Retrieve Product or raise exception.
+        """
+
+        product = (
+            self.product_repo
+            .get_by_product_id(
+                product_id
+            )
+        )
+
+        if product is None:
+
+            raise ValueError(
+                f"Product {product_id} not found."
+            )
+
+        return product

@@ -66,7 +66,7 @@ class Customer(BaseModel):
     )
 
     phone: Mapped[str | None] = mapped_column(
-        String(20),
+        String(30),
         nullable=True,
     )
 
